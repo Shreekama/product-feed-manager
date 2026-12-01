@@ -622,8 +622,14 @@ async function handleFeedJob(
     // Apply filter rules
     const filtered = applyFilters(activeVariants, filterRules);
 
-    // Images come directly from DB (Shopify CDN URLs, query params already stripped)
-    const mediaMap = new Map<string, any>();
+    // Every variant of each product, so buildRow can work out which of the
+    // product's images belong to the variant it is building.
+    const variantsByProduct = new Map<string, any[]>();
+    for (const v of activeVariants) {
+      const siblings = variantsByProduct.get(v.productId);
+      if (siblings) siblings.push(v);
+      else variantsByProduct.set(v.productId, [v]);
+    }
 
     // Only feeds that map a local_* price need the currency app's rates.
     const needsLocalCurrency = columnMappings.some(
@@ -653,7 +659,14 @@ async function handleFeedJob(
       const batch = filtered.slice(i, i + BATCH_SIZE);
       const batchRows = await Promise.all(
         batch.map((variant) =>
-          buildRow(variant, columnMappings, mediaMap, env, store.primaryDomain || store.shopDomain, priceContext),
+          buildRow(
+            variant,
+            columnMappings,
+            variantsByProduct.get(variant.productId) || null,
+            env,
+            store.primaryDomain || store.shopDomain,
+            priceContext,
+          ),
         ),
       );
       rows.push(...batchRows);

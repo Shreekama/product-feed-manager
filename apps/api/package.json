@@ -9,7 +9,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "wrangler d1 migrations apply product-feed-manager",
     "db:studio": "drizzle-kit studio",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types",
+    "test": "node --experimental-strip-types --no-warnings=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.mts\""
   },
   "dependencies": {
     "hono": "^4.3.0",
