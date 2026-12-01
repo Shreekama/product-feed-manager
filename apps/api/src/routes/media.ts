@@ -18,10 +18,7 @@ mediaRoutes.get('/resolve', async (c) => {
   // Find the variant by SKU
   const variant = await db.query.variants.findFirst({
     where: (v, { eq }) => eq(v.sku, sku),
-    columns: {
-      id: true, sku: true, imageSrc: true, productId: true,
-      option1: true, option2: true, option3: true,
-    },
+    columns: { id: true, sku: true, imageSrc: true, productId: true },
   });
 
   if (!variant) {
@@ -39,10 +36,7 @@ mediaRoutes.get('/resolve', async (c) => {
     db.query.variants.findMany({
       where: (v, { eq }) => eq(v.productId, variant.productId),
       orderBy: (v, { asc }) => [asc(v.position)],
-      columns: {
-        id: true, sku: true, imageSrc: true,
-        option1: true, option2: true, option3: true,
-      },
+      columns: { id: true, sku: true },
     }),
   ]);
 
