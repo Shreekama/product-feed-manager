@@ -57,7 +57,7 @@ type VariantRow = {
 
 type LightboxState = { images: LightboxImage[]; index: number; title: string };
 
-/** All of the product's photos, with the variant's own photo included if it isn't one of them. */
+/** This variant's photos, with its own featured photo included if it isn't one of them. */
 function galleryFor(row: VariantRow): LightboxImage[] {
   const imgs: LightboxImage[] = row.images.map((i) => ({ src: i.src, altText: i.altText }));
   if (row.imageSrc && !imgs.some((i) => i.src === row.imageSrc)) {
@@ -69,10 +69,15 @@ function galleryFor(row: VariantRow): LightboxImage[] {
 function expandVariants(products: any[]): VariantRow[] {
   const rows: VariantRow[] = [];
   for (const p of products) {
-    const images: ImgEntry[] = (p.images || []).slice().sort(
+    const productImages: ImgEntry[] = (p.images || []).slice().sort(
       (a: ImgEntry, b: ImgEntry) => a.position - b.position,
     );
     for (const v of (p.variants || [])) {
+      // The API splits the product's photos between its variants by the SKU in
+      // each filename; older responses only carry the product's own list.
+      const images: ImgEntry[] = Array.isArray(v.images) && v.images.length
+        ? v.images
+        : productImages;
       rows.push({
         variantId: v.id,
         sku: v.sku || null,

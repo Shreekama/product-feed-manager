@@ -71,7 +71,10 @@ export default function MediaPage() {
               <div className="flex items-center gap-2 mb-3">
                 <ImageIcon className="w-4 h-4 text-gray-500" />
                 <h3 className="font-medium text-sm">
-                  Product Images ({result.images?.length || 0})
+                  Variant Images ({result.images?.length || 0}
+                  {result.productImageCount > (result.images?.length || 0)
+                    ? ` of ${result.productImageCount} on the product`
+                    : ''})
                 </h3>
                 <span className="text-xs text-gray-400 ml-1">from Shopify CDN</span>
               </div>

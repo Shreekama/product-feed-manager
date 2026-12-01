@@ -3,6 +3,23 @@ import type { Env } from '../types';
 import { getDb } from '../db';
 import { products } from '../db/schema';
 import { eq, and, sql } from 'drizzle-orm';
+import { splitImagesByVariant } from '../services/variant-images';
+
+/**
+ * Give every variant the images that belong to it, worked out from the SKU in
+ * each image's filename (see services/variant-images.ts). The product keeps
+ * its full `images` list.
+ */
+function withVariantImages(product: any): any {
+  const images = product.images || [];
+  const variants = product.variants || [];
+  if (!variants.length) return product;
+  const perVariant = splitImagesByVariant(variants, images);
+  return {
+    ...product,
+    variants: variants.map((v: any, i: number) => ({ ...v, images: perVariant[i] })),
+  };
+}
 
 const SHOP_DOMAIN = 'd7f63b.myshopify.com';
 
@@ -74,7 +91,7 @@ productRoutes.get('/', async (c) => {
   }
 
   const total = filtered.length;
-  const paginated = filtered.slice(offset, offset + limit);
+  const paginated = filtered.slice(offset, offset + limit).map(withVariantImages);
 
   return c.json({ data: paginated, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } });
 });
@@ -131,7 +148,7 @@ productRoutes.get('/:id', async (c) => {
   });
 
   if (!product) return c.json({ error: 'Product not found' }, 404);
-  return c.json(product);
+  return c.json(withVariantImages(product));
 });
 
 // ─── PATCH /:id/exclude ────────────────────────────────────────────────────────

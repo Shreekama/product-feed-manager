@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from '../types';
 import { getDb } from '../db';
 import { deriveBaseSku } from '../services/media';
+import { imagesForVariant } from '../services/variant-images';
 
 export const mediaRoutes = new Hono<{ Bindings: Env }>();
 
@@ -24,13 +25,22 @@ mediaRoutes.get('/resolve', async (c) => {
     return c.json({ sku, baseSku: deriveBaseSku(sku), images: [], primaryImage: null });
   }
 
-  // Fetch all product images sorted by position
-  const productImgs = await db.query.productImages.findMany({
-    where: (pi, { eq }) => eq(pi.productId, variant.productId),
-    orderBy: (pi, { asc }) => [asc(pi.position)],
-    columns: { src: true, altText: true, width: true, height: true, position: true },
-  });
+  // All of the product's images, then just the ones that belong to this
+  // variant — see services/variant-images.ts.
+  const [allImages, siblings] = await Promise.all([
+    db.query.productImages.findMany({
+      where: (pi, { eq }) => eq(pi.productId, variant.productId),
+      orderBy: (pi, { asc }) => [asc(pi.position)],
+      columns: { src: true, altText: true, width: true, height: true, position: true },
+    }),
+    db.query.variants.findMany({
+      where: (v, { eq }) => eq(v.productId, variant.productId),
+      orderBy: (v, { asc }) => [asc(v.position)],
+      columns: { id: true, sku: true },
+    }),
+  ]);
 
+  const productImgs = imagesForVariant(variant, siblings, allImages);
   const images = productImgs.map((img) => img.src);
   const primaryImage = variant.imageSrc || images[0] || null;
 
@@ -40,5 +50,6 @@ mediaRoutes.get('/resolve', async (c) => {
     primaryImage,
     images,
     imageDetails: productImgs,
+    productImageCount: allImages.length,
   });
 });

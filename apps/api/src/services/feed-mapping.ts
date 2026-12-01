@@ -1,4 +1,5 @@
 import { deriveBaseSku } from './media';
+import { imagesForVariant } from './variant-images';
 import type { Env } from '../types';
 import { localPriceFor, type PriceContext } from './local-price';
 
@@ -15,18 +16,28 @@ export interface FeedRow {
 
 /**
  * Build a feed row for a variant using the given column mappings.
- * Images come directly from the DB (Shopify CDN URLs, query params already stripped).
+ * Images come directly from the DB (Shopify CDN URLs, query params already
+ * stripped) and are narrowed to the ones that belong to this variant.
  */
 export async function buildRow(
   variant: any,
   mappings: ColumnMapping[],
-  _mediaMap: Map<string, any>,
+  siblingVariants: any[] | null,
   env: Env,
   shopDomain?: string,
   priceContext: PriceContext | null = null,
 ): Promise<FeedRow> {
   const row: FeedRow = {};
   const product = variant.product;
+
+  // Only this variant's photos — see services/variant-images.ts. Needs the
+  // product's other variants to split against; without them every image is
+  // kept, which is what the feed did before.
+  const variantImages = imagesForVariant(
+    variant,
+    siblingVariants?.length ? siblingVariants : product?.variants,
+    product?.images || [],
+  );
 
   const totalInventory = variant.inventoryQuantity > 0
     ? variant.inventoryQuantity
@@ -49,7 +60,7 @@ export async function buildRow(
           value = resolveMetafield(product, mapping.sourceKey);
           break;
         case 'computed':
-          value = resolveComputed(mapping.sourceKey, variant, product, totalInventory, shopDomain, priceContext);
+          value = resolveComputed(mapping.sourceKey, variant, product, totalInventory, shopDomain, priceContext, variantImages);
           break;
         case 'fixed':
           // sourceKey is used as a literal value; if blank, nothing is written
@@ -133,9 +144,11 @@ function resolveComputed(
   inventory: number,
   shopDomain?: string,
   priceContext: PriceContext | null = null,
+  variantImages: any[] = [],
 ): string {
-  // product.images is sorted by position, URLs already have query params stripped
-  const productImgs: any[] = product.images || [];
+  // This variant's images, the variant's own photo first, URLs already have
+  // query params stripped.
+  const productImgs: any[] = variantImages.length ? variantImages : (product.images || []);
 
   switch (key) {
     case 'image_url':
