@@ -19,6 +19,8 @@
  *   --ad-account-id <id> act as this ad account's owner (Business Access)
  *   --only US,GB,AE      limit to these countries
  *   --limit <n>          stop after n markets (Pinterest caps feeds per account)
+ *   --create-only        only add feeds for countries that have none yet
+ *   --update-only        only repoint feeds that already exist
  *   --skip-verify        don't fetch each sheet to confirm it serves CSV
  */
 
@@ -32,7 +34,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // ─── arguments ────────────────────────────────────────────────────────────────
 
 function parseArgs(argv) {
-  const opts = { apply: false, skipVerify: false, only: null, limit: null, catalogId: null, adAccountId: null };
+  const opts = { apply: false, skipVerify: false, only: null, limit: null, catalogId: null, adAccountId: null, createOnly: false, updateOnly: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const next = () => {
@@ -43,6 +45,8 @@ function parseArgs(argv) {
     switch (arg) {
       case '--apply': opts.apply = true; break;
       case '--skip-verify': opts.skipVerify = true; break;
+      case '--create-only': opts.createOnly = true; break;
+      case '--update-only': opts.updateOnly = true; break;
       case '--catalog-id': opts.catalogId = next(); break;
       case '--ad-account-id': opts.adAccountId = next(); break;
       case '--only': opts.only = next().split(',').map((c) => c.trim().toUpperCase()).filter(Boolean); break;
@@ -106,9 +110,23 @@ async function apiList(path) {
 
 const CURRENCY_FROM_PRICE = /(?:^|\s)([A-Z]{3})$/;
 
-/** The public CSV the app regenerates daily for this country. */
+/** Where the Worker serves feed files from; override for a staging deploy. */
+const FEED_HOST = process.env.FEED_HOST || 'https://product-feed-manager.apps.shreekama.net';
+
+/**
+ * The public CSV the app regenerates daily for this country — either the
+ * market's Google Sheet published as CSV, or, for a market with no sheet, the
+ * stable R2 key the feed's latest run is written to.
+ */
 export function locationFor(market) {
-  return `https://docs.google.com/spreadsheets/d/${market.sheetId}/export?format=csv`;
+  if (market.sheetId) {
+    return `https://docs.google.com/spreadsheets/d/${market.sheetId}/export?format=csv`;
+  }
+  if (market.feedId) {
+    const key = `feeds/${market.feedId}/latest.csv`;
+    return `${FEED_HOST}/api/feeds/file?key=${encodeURIComponent(key)}`;
+  }
+  throw new Error(`${market.country}: market needs either a sheetId or a feedId`);
 }
 
 export function feedNameFor(market) {
@@ -127,17 +145,13 @@ export async function inspectFeedFile(location) {
   const contentType = res.headers.get('content-type') || '';
   if (!/text\/csv/i.test(contentType)) throw new Error(`serves "${contentType}", not text/csv`);
 
-  const body = await res.text();
-  const [headerLine, ...dataLines] = body.split(/\r?\n/);
-  const headers = parseCsvRow(headerLine);
-  const priceIdx = headers.indexOf('price');
+  const [headers, ...rows] = parseCsv(await res.text());
+  const priceIdx = (headers || []).indexOf('price');
   if (priceIdx === -1) throw new Error('no "price" column');
 
-  const rows = dataLines.filter((l) => l.trim());
   const currencies = new Set();
-  for (const line of rows) {
-    const price = parseCsvRow(line)[priceIdx] || '';
-    const code = CURRENCY_FROM_PRICE.exec(price.trim())?.[1];
+  for (const row of rows) {
+    const code = CURRENCY_FROM_PRICE.exec((row[priceIdx] || '').trim())?.[1];
     if (code) currencies.add(code);
   }
   if (currencies.size > 1) throw new Error(`mixed currencies in price column: ${[...currencies].join(', ')}`);
@@ -145,23 +159,31 @@ export async function inspectFeedFile(location) {
   return { rowCount: rows.length, currency: [...currencies][0] || null };
 }
 
-/** Minimal RFC 4180 row reader — enough for the quoting the CSV generator emits. */
-export function parseCsvRow(line) {
-  const out = [];
+/**
+ * RFC 4180 reader. Product descriptions contain commas, quotes and newlines, so
+ * splitting on lines misreads the file: a record can span many of them.
+ */
+export function parseCsv(text) {
+  const rows = [];
+  let row = [];
   let field = '';
   let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
     if (quoted) {
-      if (ch === '"' && line[i + 1] === '"') { field += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else field += ch;
+      if (ch !== '"') field += ch;
+      else if (text[i + 1] === '"') { field += '"'; i++; }
+      else quoted = false;
     } else if (ch === '"') quoted = true;
-    else if (ch === ',') { out.push(field); field = ''; }
-    else field += ch;
+    else if (ch === ',') { row.push(field); field = ''; }
+    else if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+    else if (ch !== '\r') field += ch;
   }
-  out.push(field);
-  return out;
+  if (field || row.length) { row.push(field); rows.push(row); }
+
+  // A trailing newline, or a blank line, is not a record.
+  return rows.filter((r) => r.some((cell) => cell !== ''));
 }
 
 // ─── main ─────────────────────────────────────────────────────────────────────
@@ -199,6 +221,19 @@ async function main() {
   console.log(`Existing feeds in catalog${catalogId ? ` ${catalogId}` : ' (default)'}: ${existing.length}`);
   console.log(`\n${opts.apply ? 'Syncing' : 'Planning (dry run — pass --apply to write)'} ${markets.length} market(s)\n`);
 
+  // A feed's identity is the country it serves — the name and the source URL
+  // both change over a feed's life, and Pinterest can't move a feed to another
+  // country, so matching on country is what keeps re-runs from duplicating it.
+  const byCountry = new Map();
+  for (const feed of existing) {
+    if (!feed.default_country) continue;
+    const kin = byCountry.get(feed.default_country);
+    if (kin) {
+      console.log(`  note  ${feed.default_country} has more than one feed (${kin.id}, ${feed.id}) — using ${kin.id}`);
+      continue;
+    }
+    byCountry.set(feed.default_country, feed);
+  }
   const byName = new Map(existing.map((f) => [f.name, f]));
   const byLocation = new Map(existing.map((f) => [f.location, f]));
 
@@ -225,7 +260,7 @@ async function main() {
       }
     }
 
-    const current = byName.get(name) || byLocation.get(location);
+    const current = byCountry.get(market.country) || byName.get(name) || byLocation.get(location);
     const body = {
       catalog_type: 'RETAIL',
       name,
@@ -241,6 +276,17 @@ async function main() {
       preferred_processing_schedule: { time: '00:30', timezone: 'Asia/Kolkata' },
       ...(catalogId && !current ? { catalog_id: catalogId } : {}),
     };
+
+    if (current && opts.createOnly) {
+      console.log(`  hold  ${label} → feed ${current.id} exists; --create-only, leaving it untouched`);
+      results.push({ country: market.country, action: 'left-alone', feedId: current.id });
+      continue;
+    }
+    if (!current && opts.updateOnly) {
+      console.log(`  hold  ${label} → no feed yet; --update-only, not creating one`);
+      results.push({ country: market.country, action: 'not-created' });
+      continue;
+    }
 
     if (current) {
       // default_country and default_locale are create-only on Pinterest's side.

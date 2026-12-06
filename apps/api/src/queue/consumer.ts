@@ -676,7 +676,7 @@ async function handleFeedJob(
     let outputUrl: string | null = null;
 
     if (feed.outputType === 'CSV') {
-      const result = await generateCsv(headers, rows, feed.name, env);
+      const result = await generateCsv(headers, rows, feed.name, env, feed.id);
       outputUrl = result.publicUrl;
     } else if (feed.outputType === 'XML') {
       const result = await generateXml(headers, rows, feed.name, feed.platform, env);

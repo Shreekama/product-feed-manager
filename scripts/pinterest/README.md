@@ -1,15 +1,24 @@
 # Pinterest catalog feeds
 
-The app generates one feed per country for Pinterest and publishes each as a
-Google Sheet. Pinterest still has to be told those feeds exist: it pulls a
+The app generates one feed per country for Pinterest, each priced in that
+country's currency. Pinterest still has to be told those feeds exist: it pulls a
 catalog *data source* from a URL on its own daily schedule. This script creates
-one Pinterest RETAIL feed per country, pointed at that country's sheet, with
-that country's currency.
+or repoints one Pinterest RETAIL feed per country, pointed at that country's
+feed.
 
-`markets.json` is the list — 30 countries, each with the sheet the app writes,
+`markets.json` is the list — 37 countries, each with the source the app writes,
 the currency the app prices it in, and the Pinterest locale for the (English)
 product text. It was generated from the live `feeds` table and verified against
 it.
+
+A market's feed reaches Pinterest one of two ways:
+
+- **30 markets** publish to a Google Sheet, which Pinterest reads at that
+  sheet's `export?format=csv` URL.
+- **7 markets** (IL, SE, MX, MY, ZA, RU, NO) have no sheet. They output CSV, and
+  each run also writes `feeds/<feedId>/latest.csv` to R2, which the Worker
+  serves publicly at a URL that never changes. New markets should be added this
+  way — it needs no Google sheet and no manual sharing step.
 
 ## What Pinterest needs first
 
@@ -53,10 +62,22 @@ Useful flags:
 | `--limit 20` | Pinterest caps feeds per account; create the top markets first (`markets.json` is in priority order) |
 | `--catalog-id <id>` | required if the account has more than one RETAIL catalog |
 | `--ad-account-id <id>` | act as that ad account's owner |
+| `--create-only` | only add feeds for countries that have none yet |
+| `--update-only` | only repoint feeds that already exist |
 | `--skip-verify` | don't fetch the sheets |
 
-Re-running is safe: feeds are matched by name, left alone when already correct,
-and patched when the location, currency, format or schedule has drifted.
+A feed is matched to a market by its **country**, not its name or URL — names
+and source URLs change over a feed's life, and Pinterest cannot move a feed to
+another country, so country is the only stable identity.
+
+Running from a Claude cloud session, prefix with `NODE_USE_ENV_PROXY=1` so
+Node's `fetch` goes through the session proxy that holds the token.
+
+A CSV-backed market must have run at least once before Pinterest is pointed at
+it, or `latest.csv` does not exist yet and the dry run will say so.
+
+Re-running is safe: a market's feed is left alone when already correct, and
+patched when the location, currency, format or schedule has drifted.
 `default_country` and `default_locale` cannot be changed after creation — the
 script says so rather than silently leaving a feed on the wrong country.
 
@@ -67,7 +88,7 @@ script says so rather than silently leaving a feed on the wrong country.
 | `catalog_type` | `RETAIL` |
 | `name` | `Shreekama <Country> (<CC>)` |
 | `format` | `CSV` |
-| `location` | `https://docs.google.com/spreadsheets/d/<sheet>/export?format=csv` |
+| `location` | the market's sheet as CSV, or `…/api/feeds/file?key=feeds/<feedId>/latest.csv` |
 | `default_country` | the market, e.g. `AE` |
 | `default_currency` | read from the sheet's own `price` column, e.g. `AED` |
 | `default_locale` | nearest English locale Pinterest offers (`en-US`, `en-GB`, `en-CA`, `en-AU`, `en-IN`) |
