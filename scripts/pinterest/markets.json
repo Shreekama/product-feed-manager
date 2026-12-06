@@ -1,0 +1,214 @@
+{
+  "markets": [
+    {
+      "country": "US",
+      "name": "United States",
+      "locale": "en-US",
+      "expectedCurrency": "USD",
+      "sheetId": "16aPzduDSy9o096_UjxAHAxJgUlCx8lvcJOn-S1LDYcI"
+    },
+    {
+      "country": "GB",
+      "name": "United Kingdom",
+      "locale": "en-GB",
+      "expectedCurrency": "GBP",
+      "sheetId": "1SfCwr3fpWMLfHdCQxefGCgqrjFSOpV11d2VfoSgFGv0"
+    },
+    {
+      "country": "CA",
+      "name": "Canada",
+      "locale": "en-CA",
+      "expectedCurrency": "CAD",
+      "sheetId": "1k7OVZK_8x7GIHKOA3dXrRHq4ax16JzCdq5AGsTmU0Ok"
+    },
+    {
+      "country": "AU",
+      "name": "Australia",
+      "locale": "en-AU",
+      "expectedCurrency": "AUD",
+      "sheetId": "1YD_Ugw8Eal8nn03TtjYvHo5loexsjLcykDWMcBJBYVo"
+    },
+    {
+      "country": "AE",
+      "name": "United Arab Emirates",
+      "locale": "en-GB",
+      "expectedCurrency": "AED",
+      "sheetId": "1TsAdUYVYus9XygjbxBc1Xtqkrf7JsvOb3PkGVbKI8to"
+    },
+    {
+      "country": "SA",
+      "name": "Saudi Arabia",
+      "locale": "en-GB",
+      "expectedCurrency": "SAR",
+      "sheetId": "1_JlvULOyYahswsc-bEGWDHgEIJdP0LZtqDhY3o1Mbvg"
+    },
+    {
+      "country": "SG",
+      "name": "Singapore",
+      "locale": "en-GB",
+      "expectedCurrency": "SGD",
+      "sheetId": "1fvYfsS0Pq7GZsoNxStcoWWc3_Dsvp8En5DmbyTI7Pfs"
+    },
+    {
+      "country": "NZ",
+      "name": "New Zealand",
+      "locale": "en-AU",
+      "expectedCurrency": "NZD",
+      "sheetId": "1cgpLp0ZTTs6SVDNZw0rQsW9XBfIzfMOztvftOpetM2U"
+    },
+    {
+      "country": "IN",
+      "name": "India",
+      "locale": "en-IN",
+      "expectedCurrency": "INR",
+      "sheetId": "1YfPtqafSMDqWzczj4cgQsYYV816gbqbHiahsZ9CIQnQ"
+    },
+    {
+      "country": "DE",
+      "name": "Germany",
+      "locale": "en-GB",
+      "expectedCurrency": "EUR",
+      "sheetId": "1ACOAoCtGSUumdEoePJXKsm7FRqfoj75Kn2JTjKaSbyU"
+    },
+    {
+      "country": "FR",
+      "name": "France",
+      "locale": "en-GB",
+      "expectedCurrency": "EUR",
+      "sheetId": "1BVwnIw-ALrAPeGZRw_3TFY6Z6Z-g1a1LqslW81Zz5NU"
+    },
+    {
+      "country": "NL",
+      "name": "Netherlands",
+      "locale": "en-GB",
+      "expectedCurrency": "EUR",
+      "sheetId": "1nhqNMFxuSMiUZuifsU9yM0HWhHymmchD-3CbA4yX_PY"
+    },
+    {
+      "country": "IT",
+      "name": "Italy",
+      "locale": "en-GB",
+      "expectedCurrency": "EUR",
+      "sheetId": "1T0ify7Z6v8xM7TjU69lQz78EYSlPeWvAw52HVTgx0qw"
+    },
+    {
+      "country": "ES",
+      "name": "Spain",
+      "locale": "en-GB",
+      "expectedCurrency": "EUR",
+      "sheetId": "1esrAPOiModS6FBTRPbP1hVaN0bM1Epp4MN5B6RmVoT0"
+    },
+    {
+      "country": "CH",
+      "name": "Switzerland",
+      "locale": "en-GB",
+      "expectedCurrency": "CHF",
+      "sheetId": "1CkLlRhgjYKxGxA4HaNY8D7n14MhJDj5VCf_ehytzleo"
+    },
+    {
+      "country": "BE",
+      "name": "Belgium",
+      "locale": "en-GB",
+      "expectedCurrency": "EUR",
+      "sheetId": "1Rtg5Ty7rxTe3onEE9k-FKSI0NcpYwg7NypvwvUV-5wQ"
+    },
+    {
+      "country": "DK",
+      "name": "Denmark",
+      "locale": "en-GB",
+      "expectedCurrency": "DKK",
+      "sheetId": "1cehRH1mBPLmjS2_lR3Vs64J_gSQKzp2qLlAeOoG_o5w"
+    },
+    {
+      "country": "QA",
+      "name": "Qatar",
+      "locale": "en-GB",
+      "expectedCurrency": "QAR",
+      "sheetId": "1iHYnYHcMOIADPzkx0jAUMTy65gWRLosbn__UxQCgzU8"
+    },
+    {
+      "country": "KW",
+      "name": "Kuwait",
+      "locale": "en-GB",
+      "expectedCurrency": "KWD",
+      "sheetId": "17V8NRx8C5PG-WAAnWtZ4jsFYBjS9-C0wWjKeSbgu2oc"
+    },
+    {
+      "country": "OM",
+      "name": "Oman",
+      "locale": "en-GB",
+      "expectedCurrency": "OMR",
+      "sheetId": "1xdEB6NJCsTNhSN6UtwiI4-F0S7tM_vwTBp3c546Dv24"
+    },
+    {
+      "country": "BH",
+      "name": "Bahrain",
+      "locale": "en-GB",
+      "expectedCurrency": "BHD",
+      "sheetId": "1XQB5UCu9eVtWuG1zauvXV66mzYA1jRRMGDYlHQAS9KI"
+    },
+    {
+      "country": "LU",
+      "name": "Luxembourg",
+      "locale": "en-GB",
+      "expectedCurrency": "EUR",
+      "sheetId": "13snUaJyXnm9kGYicyXMYmI_O78oMviU8j-sgoVEqd10"
+    },
+    {
+      "country": "LK",
+      "name": "Sri Lanka",
+      "locale": "en-GB",
+      "expectedCurrency": "LKR",
+      "sheetId": "15C97xdATBrndwwHPH_up8EUjBG_MxZd1iChjBLvuQnM"
+    },
+    {
+      "country": "NP",
+      "name": "Nepal",
+      "locale": "en-GB",
+      "expectedCurrency": "NPR",
+      "sheetId": "1uRdH4rhl7IVGt-etKgg53jZJFP6rziqWvGgYXCMr65k"
+    },
+    {
+      "country": "BD",
+      "name": "Bangladesh",
+      "locale": "en-GB",
+      "expectedCurrency": "BDT",
+      "sheetId": "1zPvP6rCrfC4MvxD6ldJZp7asTB8q9I50Cah4Y2LBPLE"
+    },
+    {
+      "country": "AD",
+      "name": "Andorra",
+      "locale": "en-GB",
+      "expectedCurrency": "EUR",
+      "sheetId": "1sx7q1U6Tjt4bkOav1DEQ3vFBevzEPDnYJtSmzBUqhIw"
+    },
+    {
+      "country": "LI",
+      "name": "Liechtenstein",
+      "locale": "en-GB",
+      "expectedCurrency": "CHF",
+      "sheetId": "1cHwHEVrkiNfRndVtDuiL59n4wieT93J9gHe4DRfbStI"
+    },
+    {
+      "country": "SM",
+      "name": "San Marino",
+      "locale": "en-GB",
+      "expectedCurrency": "EUR",
+      "sheetId": "1uBUOC43bdVqBLkeRoAApc36jsySHRrwFwimyRDsEAi0"
+    },
+    {
+      "country": "VA",
+      "name": "Vatican City",
+      "locale": "en-GB",
+      "expectedCurrency": "EUR",
+      "sheetId": "1D3IFVGiDqsnPR4eqn_FA3ALDZq0bp-L17qwctLxwl_c"
+    },
+    {
+      "country": "BQ",
+      "name": "Caribbean Netherlands",
+      "locale": "en-US",
+      "expectedCurrency": "USD",
+      "sheetId": "1JXUVZ9_gCToua_tL4e-DSaaNrIEDkeoch0f-hP7NNjY"
+    }
+  ]
+}
