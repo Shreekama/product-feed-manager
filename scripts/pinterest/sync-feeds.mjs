@@ -200,8 +200,14 @@ async function main() {
   }
   if (opts.limit) markets = markets.slice(0, opts.limit);
 
-  const me = await api('GET', '/user_account');
-  console.log(`Pinterest account: ${me.username || me.id || '(unknown)'}${me.account_type ? ` [${me.account_type}]` : ''}`);
+  // Cosmetic: a token scoped to catalogs only has no user_accounts:read, which
+  // is no reason to stop — the catalog calls below are the ones that matter.
+  try {
+    const me = await api('GET', '/user_account');
+    console.log(`Pinterest account: ${me.username || me.id || '(unknown)'}${me.account_type ? ` [${me.account_type}]` : ''}`);
+  } catch (err) {
+    console.log(`Pinterest account: not readable with this token (${err.message.split('\n')[0]})`);
+  }
 
   const catalogs = await apiList('/catalogs');
   if (catalogs.length) {
