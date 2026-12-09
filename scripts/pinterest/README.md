@@ -81,6 +81,21 @@ patched when the location, currency, format or schedule has drifted.
 `default_country` and `default_locale` cannot be changed after creation — the
 script says so rather than silently leaving a feed on the wrong country.
 
+## Feed names
+
+Two conventions, one per side, and both are enforced rather than typed by hand:
+
+| Where | Name | Set by |
+| --- | --- | --- |
+| This app | `Pinterest - <Country> (<CC>)` | whoever creates the feed |
+| Pinterest | `Shreekama <Country> (<CC>)` | this script, on every run |
+
+They differ on purpose: inside the app a name has to say which channel it
+feeds, while inside Pinterest every feed is a Pinterest feed, so the useful
+label is the brand and the market. The script treats `name` as drift — a feed
+whose name no longer matches is patched back, so the Pinterest side cannot
+wander out of convention as long as the script is what touches it.
+
 ## What each feed gets
 
 | Field | Value |
