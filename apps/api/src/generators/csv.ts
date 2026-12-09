@@ -4,31 +4,42 @@ import { plainColumn } from './columns';
 export interface CsvGeneratorResult {
   r2Key: string;
   publicUrl: string;
+  /** The timestamped copy, kept so past runs stay downloadable. */
+  archiveKey: string;
   rowCount: number;
 }
 
 /**
  * Generate a CSV string in memory, upload to R2, return public URL and R2 key.
+ *
+ * With a feedId the newest run is also written to a key that never changes, so
+ * an outside platform — Pinterest's catalog ingestion, say — can be pointed at
+ * the feed once and keep fetching whatever the latest run produced.
  */
 export async function generateCsv(
   headers: string[],
   rows: Record<string, string>[],
   feedName: string,
   env: Env,
+  feedId?: string,
 ): Promise<CsvGeneratorResult> {
   const sanitized = sanitizeName(feedName);
-  const key = `feeds/${sanitized}_${Date.now()}.csv`;
+  const archiveKey = `feeds/${sanitized}_${Date.now()}.csv`;
+  const latestKey = feedId ? `feeds/${feedId}/latest.csv` : null;
 
   const csvContent = buildCsvString(headers, rows);
+  const options = { httpMetadata: { contentType: 'text/csv; charset=utf-8' } };
 
-  await env.FEED_R2.put(key, csvContent, {
-    httpMetadata: { contentType: 'text/csv; charset=utf-8' },
-  });
+  await Promise.all([
+    env.FEED_R2.put(archiveKey, csvContent, options),
+    ...(latestKey ? [env.FEED_R2.put(latestKey, csvContent, options)] : []),
+  ]);
 
   // Serve via Worker endpoint — avoids the broken feeds.r2.dev URL
+  const key = latestKey ?? archiveKey;
   const publicUrl = `/api/feeds/file?key=${encodeURIComponent(key)}`;
 
-  return { r2Key: key, publicUrl, rowCount: rows.length };
+  return { r2Key: key, archiveKey, publicUrl, rowCount: rows.length };
 }
 
 function buildCsvString(
