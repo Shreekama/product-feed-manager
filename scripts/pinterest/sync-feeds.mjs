@@ -129,6 +129,39 @@ export function locationFor(market) {
   throw new Error(`${market.country}: market needs either a sheetId or a feedId`);
 }
 
+/**
+ * Whether this script can drive a feed at all.
+ *
+ * A feed with an `integration_platform_type` belongs to that platform's
+ * integration (SHOPIFY, and so on): Pinterest fills it from the integration and
+ * ignores the `location` field, so a PATCH is accepted and then quietly has no
+ * effect. An INACTIVE feed is one already retired in favour of a real one.
+ */
+/**
+ * Deep equality that ignores key order.
+ *
+ * Pinterest echoes an object back with its own key order, so comparing two
+ * `JSON.stringify` results reports drift that isn't there: we send
+ * `{time, timezone}` and get `{timezone, time}`. That made every run patch
+ * every feed, which is noise at best and, against a rate limit, a real cost.
+ */
+export function sameValue(a, b) {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    return a.length === b.length && a.every((item, i) => sameValue(item, b[i]));
+  }
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k]));
+}
+
+export function feedIsUsable(feed) {
+  return !feed.integration_platform_type && feed.status !== 'INACTIVE';
+}
+
 export function feedNameFor(market) {
   return `Shreekama ${market.name} (${market.country})`;
 }
@@ -230,9 +263,27 @@ async function main() {
   // A feed's identity is the country it serves — the name and the source URL
   // both change over a feed's life, and Pinterest can't move a feed to another
   // country, so matching on country is what keeps re-runs from duplicating it.
+  //
+  // Two kinds of feed must never be picked, however, because patching them
+  // achieves nothing:
+  //   - a feed owned by a platform integration (integration_platform_type, e.g.
+  //     SHOPIFY). Pinterest feeds those from the integration and ignores the
+  //     `location` we set, so it accepts the PATCH and then never fetches the
+  //     URL. That is how IN and DE sat at zero products looking correct.
+  //   - an INACTIVE feed, which is how such a dead source gets retired once a
+  //     real CSV feed has replaced it.
+  // Both are still reported, so a silent skip can't hide one.
+  const usable = feedIsUsable;
   const byCountry = new Map();
   for (const feed of existing) {
     if (!feed.default_country) continue;
+    if (!usable(feed)) {
+      const why = feed.integration_platform_type
+        ? `owned by the ${feed.integration_platform_type} integration — it ignores the source URL`
+        : 'INACTIVE';
+      console.log(`  note  ${feed.default_country} feed ${feed.id} skipped (${why})`);
+      continue;
+    }
     const kin = byCountry.get(feed.default_country);
     if (kin) {
       console.log(`  note  ${feed.default_country} has more than one feed (${kin.id}, ${feed.id}) — using ${kin.id}`);
@@ -240,8 +291,9 @@ async function main() {
     }
     byCountry.set(feed.default_country, feed);
   }
-  const byName = new Map(existing.map((f) => [f.name, f]));
-  const byLocation = new Map(existing.map((f) => [f.location, f]));
+  const reachable = existing.filter(usable);
+  const byName = new Map(reachable.map((f) => [f.name, f]));
+  const byLocation = new Map(reachable.map((f) => [f.location, f]));
 
   const results = [];
   for (const market of markets) {
@@ -300,7 +352,7 @@ async function main() {
       const drift = Object.entries(updatable).filter(([k, v]) => {
         const now = current[k];
         return typeof v === 'object' && v !== null
-          ? JSON.stringify(now ?? null) !== JSON.stringify(v)
+          ? !sameValue(now ?? null, v)
           : now !== v;
       });
       if (!drift.length) {
