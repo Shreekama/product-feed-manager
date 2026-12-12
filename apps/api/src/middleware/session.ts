@@ -30,6 +30,7 @@ const PUBLIC_API_PATHS: RegExp[] = [
   /^\/api\/webhooks\//,                             // Shopify, verified by HMAC
   /^\/api\/shopify\/(install|callback)$/,           // Shopify OAuth, callback verified by HMAC
   /^\/api\/feeds\/file$/,                           // generated feed files (catalogue data only)
+  /^\/api\/feeds\/[^/]+\/latest\.(csv|xml)$/,        // the same files, at a URL ending in the right extension
 ];
 
 export const requireSession = createMiddleware<{ Bindings: Env }>(async (c, next) => {

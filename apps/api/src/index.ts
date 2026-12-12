@@ -47,6 +47,32 @@ app.get('/api/feeds/file', async (c) => {
   });
 });
 
+// ─── The same files, at a URL that ends in the right extension ───────────────
+// Destination platforms decide how to parse a feed from the URL's file
+// extension, and Google Merchant Center rejects a URL that doesn't carry one:
+// `?key=feeds%2F<id>%2Flatest.xml` ends in neither `.xml` nor anything else it
+// recognises. This serves the identical R2 object at a path that does, so a
+// feed can be handed to any fetcher without a Google Sheet in between.
+//
+// Registered before feedRoutes so `/api/feeds/<id>/latest.csv` isn't swallowed
+// by the signed-in `/:id` routes, and listed in PUBLIC_API_PATHS beside
+// `/api/feeds/file`, which it is a second spelling of.
+for (const ext of ['csv', 'xml'] as const) {
+  app.get(`/api/feeds/:id/latest.${ext}`, async (c) => {
+    const key = `feeds/${c.req.param('id')}/latest.${ext}`;
+    const obj = await c.env.FEED_R2.get(key);
+    if (!obj) return c.json({ error: 'File not found' }, 404);
+    return new Response(obj.body as ReadableStream, {
+      headers: {
+        'Content-Type':
+          obj.httpMetadata?.contentType ||
+          (ext === 'xml' ? 'application/xml; charset=utf-8' : 'text/csv; charset=utf-8'),
+        'Content-Disposition': `inline; filename="latest.${ext}"`,
+      },
+    });
+  });
+}
+
 app.route('/api/shopify', shopifyRoutes);
 app.route('/api/webhooks', webhookRoutes);
 app.route('/api/products', productRoutes);
