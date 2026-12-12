@@ -137,6 +137,80 @@ function resolveMetafield(product: any, key: string): string {
   return String(mf?.value ?? '');
 }
 
+/**
+ * Shopify product type → Google product taxonomy ID.
+ *
+ * IDs, not path strings: they survive Google renaming a branch, and the store's
+ * own metafields already use them. Google, Pinterest and Microsoft all accept
+ * the numeric form.
+ *
+ * Checked against taxonomy-with-ids.en-US.txt:
+ *   8248 Traditional & Ceremonial Clothing > Saris & Lehengas
+ *   5388 Traditional & Ceremonial Clothing
+ *   2271 Dresses
+ *   7313 Outfit Sets
+ *    212 Shirts & Tops
+ *   1578 Underwear & Socks > Shapewear
+ *    188 Jewelry
+ *    167 Clothing Accessories
+ *
+ * Indian ethnic sets (kurta, anarkali, salwar, sharara, palazzo) map to 5388
+ * rather than 1594 "Suits", which is the western tailored-suit node.
+ *
+ * Keys are matched case-insensitively. Legacy product types from older
+ * catalogue conventions are kept so historic products still classify.
+ */
+const GOOGLE_PRODUCT_CATEGORY: Record<string, string> = {
+  // sarees and lehengas
+  'saree': '8248',
+  'sarees': '8248',
+  'designer sarees': '8248',
+  'ready-to-wear saree': '8248',
+  'lehenga': '8248',
+  'designer lehenga': '8248',
+  'semi-stitched lehenga': '8248',
+  // dresses
+  'dress': '2271',
+  'gown': '2271',
+  'designer gowns': '2271',
+  // co-ord sets
+  'co-ord set': '7313',
+  'co-ord sets': '7313',
+  // Indian ethnic suit sets
+  'kurta set': '5388',
+  'kurta suit sets': '5388',
+  'anarkali suit': '5388',
+  'salwar suit': '5388',
+  'sharara set': '5388',
+  'sharara': '5388',
+  'palazzo set': '5388',
+  'suit sets': '5388',
+  'woman suit': '5388',
+  // tops
+  'kurti': '212',
+  // other
+  'saree shapewear': '1578',
+  'jewellery': '188',
+  'fashion jewelry': '188',
+  'clothing accessories': '167',
+};
+
+/**
+ * The Google category for a product.
+ *
+ * Derived from product_type rather than read from the
+ * mm-google-shopping.google_product_category metafield, which is only on 111
+ * of 278 active products and disagrees with itself where it exists: "Dress"
+ * is tagged 212 (Shirts & Tops) on four products, and "Kurta Set" is split
+ * across 1594, 7313 and 5388. product_type is set on every product but one,
+ * so deriving it is both more complete and more consistent.
+ */
+function googleProductCategory(product: any): string {
+  const type = String(product?.productType ?? '').trim().toLowerCase();
+  if (!type) return '';
+  return GOOGLE_PRODUCT_CATEGORY[type] ?? '';
+}
+
 function resolveComputed(
   key: string,
   variant: any,
@@ -175,6 +249,8 @@ function resolveComputed(
       return localPriceFor(variant, 'price', priceContext);
     case 'local_compare_at_price':
       return localPriceFor(variant, 'compareAtPrice', priceContext);
+    case 'product_category':
+      return googleProductCategory(product);
     case 'full_title':
       return variant.title !== 'Default Title'
         ? `${product.title} - ${variant.title}`

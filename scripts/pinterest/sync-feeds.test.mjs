@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseCsv, locationFor, feedNameFor } from './sync-feeds.mjs';
+import { parseCsv, locationFor, feedNameFor, feedIsUsable, sameValue} from './sync-feeds.mjs';
 
 const markets = JSON.parse(readFileSync(new URL('./markets.json', import.meta.url), 'utf8')).markets;
 
@@ -79,4 +79,33 @@ test('feed locations are CSV URLs Pinterest can download', () => {
 
 test('locationFor refuses a market with no source', () => {
   assert.throws(() => locationFor({ country: 'ZZ' }), /sheetId or a feedId/);
+});
+
+test('a feed owned by a platform integration is never driven by this script', () => {
+  // Pinterest accepts a PATCH on one of these and then ignores the location,
+  // so the feed looks correctly configured while ingesting nothing. IN and DE
+  // sat at zero products this way.
+  assert.equal(feedIsUsable({ status: 'ACTIVE', integration_platform_type: 'SHOPIFY' }), false);
+  assert.equal(feedIsUsable({ status: 'ACTIVE' }), true);
+});
+
+test('a retired feed is not picked up again', () => {
+  assert.equal(feedIsUsable({ status: 'INACTIVE' }), false);
+  assert.equal(feedIsUsable({ status: 'INACTIVE', integration_platform_type: 'SHOPIFY' }), false);
+});
+
+test('drift detection ignores the key order Pinterest echoes back', () => {
+  // We send {time, timezone}; Pinterest returns {timezone, time}. Comparing
+  // stringified JSON called that drift and repatched all 37 feeds every run.
+  assert.equal(
+    sameValue({ time: '00:30', timezone: 'Asia/Kolkata' }, { timezone: 'Asia/Kolkata', time: '00:30' }),
+    true,
+  );
+  assert.equal(
+    sameValue({ time: '00:30', timezone: 'Asia/Kolkata' }, { timezone: 'UTC', time: '00:30' }),
+    false,
+  );
+  assert.equal(sameValue({ a: 1 }, { a: 1, b: 2 }), false);
+  assert.equal(sameValue(null, { a: 1 }), false);
+  assert.equal(sameValue([1, 2], [2, 1]), false);
 });
