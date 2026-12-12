@@ -4,11 +4,18 @@ import { plainColumn, googleXmlTag } from './columns';
 export interface XmlGeneratorResult {
   r2Key: string;
   publicUrl: string;
+  /** The timestamped copy, kept so past runs stay downloadable. */
+  archiveKey: string;
   rowCount: number;
 }
 
 /**
  * Generate XML string in memory (Google RSS 2.0 or generic), upload to R2, return URL.
+ *
+ * With a feedId the newest run is also written to a key that never changes, so
+ * an outside platform — Microsoft Merchant Center, say — can be pointed at the
+ * feed once and keep fetching whatever the latest run produced. Mirrors
+ * generateCsv, which does the same for Pinterest.
  */
 export async function generateXml(
   headers: string[],
@@ -16,19 +23,24 @@ export async function generateXml(
   feedName: string,
   platform: 'GOOGLE' | 'FACEBOOK' | 'PINTEREST' | string = 'GOOGLE',
   env: Env,
+  feedId?: string,
 ): Promise<XmlGeneratorResult> {
   const sanitized = sanitizeName(feedName);
-  const key = `feeds/${sanitized}_${Date.now()}.xml`;
+  const archiveKey = `feeds/${sanitized}_${Date.now()}.xml`;
+  const latestKey = feedId ? `feeds/${feedId}/latest.xml` : null;
 
   const xmlContent = buildXmlString(headers, rows, feedName, platform);
+  const options = { httpMetadata: { contentType: 'application/xml; charset=utf-8' } };
 
-  await env.FEED_R2.put(key, xmlContent, {
-    httpMetadata: { contentType: 'application/xml; charset=utf-8' },
-  });
+  await Promise.all([
+    env.FEED_R2.put(archiveKey, xmlContent, options),
+    ...(latestKey ? [env.FEED_R2.put(latestKey, xmlContent, options)] : []),
+  ]);
 
+  const key = latestKey ?? archiveKey;
   const publicUrl = `/api/feeds/file?key=${encodeURIComponent(key)}`;
 
-  return { r2Key: key, publicUrl, rowCount: rows.length };
+  return { r2Key: key, archiveKey, publicUrl, rowCount: rows.length };
 }
 
 function buildXmlString(
