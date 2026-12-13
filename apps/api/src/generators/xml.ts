@@ -1,5 +1,5 @@
 import type { Env } from '../types';
-import { plainColumn, googleXmlTag } from './columns';
+import { plainColumn, googleXmlTag } from './columns.ts';
 
 export interface XmlGeneratorResult {
   r2Key: string;
@@ -85,15 +85,50 @@ function genericHeader(feedName: string): string {
 `;
 }
 
-function buildGoogleItem(row: Record<string, string>): string {
+/**
+ * Attributes Google reads as a list of values, one element each.
+ *
+ * A row holds one string per column, so a mapping that produces several values
+ * — `all_images`, say — joins them with commas, which is right for the text and
+ * spreadsheet formats. XML has no such convention: Google reads a comma-joined
+ * `additional_image_link` as a single malformed URL and drops it. These tags are
+ * split back out into one element per value.
+ *
+ * Only tags whose values cannot themselves contain a comma are listed. A
+ * `product_highlight` is a sentence, so it stays one element.
+ */
+const GOOGLE_REPEATED_TAGS: Record<string, number> = {
+  // attribute → how many Google accepts
+  additional_image_link: 10,
+  lifestyle_image_link: 10,
+};
+
+export function buildGoogleItem(row: Record<string, string>): string {
   // Add the Google "g:" namespace prefix here (title/link/description stay native RSS).
-  const fields = Object.entries(row)
-    .map(([k, v]) => {
-      const tag = googleXmlTag(k);
-      return `      <${tag}>${escapeXml(v)}</${tag}>`;
-    })
-    .join('\n');
-  return `    <item>\n${fields}\n    </item>\n`;
+  const lines: string[] = [];
+  for (const [k, v] of Object.entries(row)) {
+    const plain = plainColumn(k);
+    const tag = googleXmlTag(k);
+    const value = (v ?? '').trim();
+
+    // An empty element is not the same as an absent one: Google reports
+    // `<g:condition></g:condition>` as an invalid value rather than ignoring it.
+    if (!value) continue;
+
+    const limit = GOOGLE_REPEATED_TAGS[plain.toLowerCase()];
+    if (limit) {
+      const values = value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .slice(0, limit);
+      for (const item of values) lines.push(`      <${tag}>${escapeXml(item)}</${tag}>`);
+      continue;
+    }
+
+    lines.push(`      <${tag}>${escapeXml(value)}</${tag}>`);
+  }
+  return `    <item>\n${lines.join('\n')}\n    </item>\n`;
 }
 
 function buildGenericProduct(row: Record<string, string>): string {
