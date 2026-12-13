@@ -32,11 +32,26 @@ These are account settings, not code:
 3. An app in the [developer portal](https://developers.pinterest.com/apps/)
    with **standard access** (trial access can create feeds but is capped).
 4. An **OAuth access token** for that account with the `catalogs:read` and
-   `catalogs:write` scopes. There is no plain "API key" — the token comes from
-   the authorization-code flow, or `client_credentials` against the app's
-   client id/secret. Access tokens are short-lived; this script only needs one
-   for the few seconds it runs, because afterwards Pinterest fetches the feeds
-   by URL with no token involved.
+   `catalogs:write` scopes. There is no plain "API key", and the portal's own
+   *Configure → Generate Access Token* button is no help: a production token
+   from it carries a fixed `pins:read boards:read user_accounts:read` and no
+   catalog scope. The token has to come from one of the OAuth grants against
+   the app's client id and secret, both POSTed to
+   `https://api.pinterest.com/v5/oauth/token` with
+   `Authorization: Basic base64(client_id:client_secret)`:
+
+   - `grant_type=client_credentials` with `scope=catalogs:read,catalogs:write`
+     — one request, no redirect URI, but it needs two-factor authentication on
+     the app owner's Pinterest account.
+   - `grant_type=authorization_code` — send the owner to
+     `https://www.pinterest.com/oauth/?client_id=…&redirect_uri=…&response_type=code&scope=catalogs:read,catalogs:write`,
+     then exchange the `code` it redirects back with. The `redirect_uri` must
+     match one registered on the app exactly.
+
+   An access token lasts 30 days (`expires_in: 2592000`). A refresh token lasts
+   60 days and can be refreshed indefinitely; the old 365-day refresh tokens are
+   no longer issued. This script only needs a token for the few seconds it runs
+   — afterwards Pinterest fetches the feeds by URL with no token involved.
 
 If the token's account does not own the catalog, pass `--ad-account-id` and give
 the token's user the Owner, Admin or Catalogs Manager role on that ad account.
