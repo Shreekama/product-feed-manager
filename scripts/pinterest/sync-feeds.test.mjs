@@ -52,9 +52,8 @@ test('every market is one Pinterest will accept', () => {
     assert.match(m.expectedCurrency, /^[A-Z]{3}$/, `${m.country}: currency must be ISO 4217`);
     assert.ok(PINTEREST_LOCALES.has(m.locale), `${m.country}: "${m.locale}" is not a Pinterest catalog locale`);
     assert.ok(m.name, `${m.country}: needs a display name`);
-    assert.ok(m.sheetId || m.feedId, `${m.country}: needs either a sheetId or a feedId`);
-    if (m.sheetId) assert.match(m.sheetId, /^[A-Za-z0-9_-]{30,}$/, `${m.country}: sheetId looks wrong`);
-    if (m.feedId) assert.match(m.feedId, /^[0-9a-f-]{36}$/, `${m.country}: feedId must be the app's feed UUID`);
+    assert.match(m.feedId ?? '', /^[0-9a-f-]{36}$/, `${m.country}: feedId must be the app's feed UUID`);
+    assert.ok(!('sheetId' in m), `${m.country}: feeds are served from R2, not a Google Sheet`);
   }
 });
 
@@ -69,16 +68,13 @@ test('feed locations are CSV URLs Pinterest can download', () => {
     const url = locationFor(m);
     // Pinterest's FeedLocation pattern: ^(http|https|ftp|sftp)://
     assert.match(url, /^https:\/\//, `${m.country}: location must be http(s)/ftp/sftp`);
-    if (m.sheetId) {
-      assert.equal(url, `https://docs.google.com/spreadsheets/d/${m.sheetId}/export?format=csv`);
-    } else {
-      assert.ok(url.includes(encodeURIComponent(`feeds/${m.feedId}/latest.csv`)), `${m.country}: must point at its own feed`);
-    }
+    assert.ok(url.includes(encodeURIComponent(`feeds/${m.feedId}/latest.csv`)), `${m.country}: must point at its own feed`);
+    assert.ok(!url.includes('docs.google.com'), `${m.country}: no market is served from a Google Sheet any more`);
   }
 });
 
 test('locationFor refuses a market with no source', () => {
-  assert.throws(() => locationFor({ country: 'ZZ' }), /sheetId or a feedId/);
+  assert.throws(() => locationFor({ country: 'ZZ' }), /needs a feedId/);
 });
 
 test('a feed owned by a platform integration is never driven by this script', () => {

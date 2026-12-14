@@ -114,19 +114,20 @@ const CURRENCY_FROM_PRICE = /(?:^|\s)([A-Z]{3})$/;
 const FEED_HOST = process.env.FEED_HOST || 'https://product-feed-manager.apps.shreekama.net';
 
 /**
- * The public CSV the app regenerates daily for this country — either the
- * market's Google Sheet published as CSV, or, for a market with no sheet, the
- * stable R2 key the feed's latest run is written to.
+ * The public CSV the app regenerates daily for this country: the stable R2 key
+ * the feed's latest run is written to, served by the Worker.
+ *
+ * Markets used to be served from a Google Sheet published as CSV, which needed
+ * a Drive file per market kept shared with anyone holding the link. The app
+ * already writes the same CSV to R2 on every run, so the sheets were a second
+ * copy of the feed and one more thing to keep public; they are gone.
  */
 export function locationFor(market) {
-  if (market.sheetId) {
-    return `https://docs.google.com/spreadsheets/d/${market.sheetId}/export?format=csv`;
+  if (!market.feedId) {
+    throw new Error(`${market.country}: market needs a feedId`);
   }
-  if (market.feedId) {
-    const key = `feeds/${market.feedId}/latest.csv`;
-    return `${FEED_HOST}/api/feeds/file?key=${encodeURIComponent(key)}`;
-  }
-  throw new Error(`${market.country}: market needs either a sheetId or a feedId`);
+  const key = `feeds/${market.feedId}/latest.csv`;
+  return `${FEED_HOST}/api/feeds/file?key=${encodeURIComponent(key)}`;
 }
 
 /**

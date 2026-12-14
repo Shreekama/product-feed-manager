@@ -11,14 +11,16 @@ the currency the app prices it in, and the Pinterest locale for the (English)
 product text. It was generated from the live `feeds` table and verified against
 it.
 
-A market's feed reaches Pinterest one of two ways:
+Every market reaches Pinterest the same way: the feed outputs CSV, each run
+writes `feeds/<feedId>/latest.csv` to R2, and the Worker serves that publicly at
+a URL that never changes. A market needs nothing in Drive and no manual sharing
+step — just its `feedId`.
 
-- **30 markets** publish to a Google Sheet, which Pinterest reads at that
-  sheet's `export?format=csv` URL.
-- **7 markets** (IL, SE, MX, MY, ZA, RU, NO) have no sheet. They output CSV, and
-  each run also writes `feeds/<feedId>/latest.csv` to R2, which the Worker
-  serves publicly at a URL that never changes. New markets should be added this
-  way — it needs no Google sheet and no manual sharing step.
+Until December 2026, 30 of the 37 markets were instead published to a Google
+Sheet and read at that sheet's `export?format=csv` URL. That meant one Drive
+file per market, each of which had to stay shared with anyone holding the link,
+to carry a second copy of a CSV the app was already writing to R2. The sheets
+were dropped; `google_sheet_id` is now null on every Pinterest feed.
 
 ## What Pinterest needs first
 
@@ -30,18 +32,33 @@ These are account settings, not code:
 3. An app in the [developer portal](https://developers.pinterest.com/apps/)
    with **standard access** (trial access can create feeds but is capped).
 4. An **OAuth access token** for that account with the `catalogs:read` and
-   `catalogs:write` scopes. There is no plain "API key" — the token comes from
-   the authorization-code flow, or `client_credentials` against the app's
-   client id/secret. Access tokens are short-lived; this script only needs one
-   for the few seconds it runs, because afterwards Pinterest fetches the feeds
-   by URL with no token involved.
+   `catalogs:write` scopes. There is no plain "API key", and the portal's own
+   *Configure → Generate Access Token* button is no help: a production token
+   from it carries a fixed `pins:read boards:read user_accounts:read` and no
+   catalog scope. The token has to come from one of the OAuth grants against
+   the app's client id and secret, both POSTed to
+   `https://api.pinterest.com/v5/oauth/token` with
+   `Authorization: Basic base64(client_id:client_secret)`:
+
+   - `grant_type=client_credentials` with `scope=catalogs:read,catalogs:write`
+     — one request, no redirect URI, but it needs two-factor authentication on
+     the app owner's Pinterest account.
+   - `grant_type=authorization_code` — send the owner to
+     `https://www.pinterest.com/oauth/?client_id=…&redirect_uri=…&response_type=code&scope=catalogs:read,catalogs:write`,
+     then exchange the `code` it redirects back with. The `redirect_uri` must
+     match one registered on the app exactly.
+
+   An access token lasts 30 days (`expires_in: 2592000`). A refresh token lasts
+   60 days and can be refreshed indefinitely; the old 365-day refresh tokens are
+   no longer issued. This script only needs a token for the few seconds it runs
+   — afterwards Pinterest fetches the feeds by URL with no token involved.
 
 If the token's account does not own the catalog, pass `--ad-account-id` and give
 the token's user the Owner, Admin or Catalogs Manager role on that ad account.
 
 ## Running it
 
-Dry run first — it prints the plan and fetches every sheet to confirm it serves
+Dry run first — it prints the plan and fetches every source to confirm it serves
 CSV in the expected currency, but writes nothing:
 
 ```bash
@@ -64,7 +81,7 @@ Useful flags:
 | `--ad-account-id <id>` | act as that ad account's owner |
 | `--create-only` | only add feeds for countries that have none yet |
 | `--update-only` | only repoint feeds that already exist |
-| `--skip-verify` | don't fetch the sheets |
+| `--skip-verify` | don't fetch the source files |
 
 A feed is matched to a market by its **country**, not its name or URL — names
 and source URLs change over a feed's life, and Pinterest cannot move a feed to
@@ -108,12 +125,12 @@ wander out of convention as long as the script is what touches it.
 | `catalog_type` | `RETAIL` |
 | `name` | `Shreekama <Country> (<CC>)` |
 | `format` | `CSV` |
-| `location` | the market's sheet as CSV, or `…/api/feeds/file?key=feeds/<feedId>/latest.csv` |
+| `location` | `…/api/feeds/file?key=feeds/<feedId>/latest.csv` |
 | `default_country` | the market, e.g. `AE` |
-| `default_currency` | read from the sheet's own `price` column, e.g. `AED` |
+| `default_currency` | read from the feed's own `price` column, e.g. `AED` |
 | `default_locale` | nearest English locale Pinterest offers (`en-US`, `en-GB`, `en-CA`, `en-AU`, `en-IN`) |
 | `default_availability` | `IN_STOCK` (the feeds already filter to in-stock variants) |
-| `preferred_processing_schedule` | 00:30 Asia/Kolkata — an hour after the app regenerates the sheets |
+| `preferred_processing_schedule` | 00:30 Asia/Kolkata — an hour after the app regenerates the feeds |
 
 ## Tests
 
